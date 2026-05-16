@@ -34,6 +34,15 @@ describe('cursorLayout — word-wrap parity with wrap-ansi', () => {
     expect(inputVisualHeight(text, 70)).toBe(2)
   })
 
+  it('keeps the cursor aligned after repeated word wraps with unicode text', () => {
+    const text =
+      'Cítiš, že tvoja schopnosť tvoriť harmóniu a hodnotu je prehliadaná alebo „spálená“ tvojím výkonom.-- nerozumiem tomu ze spalena vykonom.'
+
+    expect(cursorLayout(text, text.length, 66)).toEqual({ column: 8, line: 2 })
+    expect(cursorLayout(text, text.length, 67)).toEqual({ column: 8, line: 2 })
+    expect(inputVisualHeight(text, 66)).toBe(3)
+  })
+
   it('honours explicit newlines', () => {
     expect(cursorLayout('one\ntwo', 5, 40)).toEqual({ column: 1, line: 1 })
     expect(cursorLayout('one\ntwo', 4, 40)).toEqual({ column: 0, line: 1 })

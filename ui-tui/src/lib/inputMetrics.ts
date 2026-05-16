@@ -1,4 +1,4 @@
-import { stringWidth } from '@hermes/ink'
+import { stringWidth, wrapAnsi } from '@hermes/ink'
 
 import type { Role } from '../types.js'
 
@@ -11,8 +11,6 @@ interface VisualLine {
   end: number
   start: number
 }
-
-const isWhitespace = (value: string) => /\s/.test(value)
 
 const graphemes = (value: string) =>
   [...seg().segment(value)].map(({ segment, index }) => ({
@@ -28,67 +26,23 @@ function visualLines(value: string, cols: number): VisualLine[] {
   let sourceLineStart = 0
 
   for (const sourceLine of value.split('\n')) {
-    const parts = graphemes(sourceLine)
-
-    if (!parts.length) {
+    if (!sourceLine.length) {
       lines.push({ start: sourceLineStart, end: sourceLineStart })
       sourceLineStart += 1
       continue
     }
 
-    let lineStartPart = 0
-    let lineStartOffset = sourceLineStart
-    let column = 0
-    let breakPart: null | number = null
-    let i = 0
+    // Keep cursor placement in lock-step with the same wrapper Ink uses for
+    // <Text> layout. The previous hand-rolled approximation drifted when a
+    // later word wrapped after a full-width / whitespace boundary, so the
+    // hardware cursor could appear several blank cells before the real caret.
+    let offset = sourceLineStart
 
-    while (i < parts.length) {
-      const part = parts[i]!
-      const partStart = sourceLineStart + part.index
-
-      if (column + part.width > width && i > lineStartPart) {
-        if (breakPart !== null && breakPart > lineStartPart) {
-          const breakOffset = sourceLineStart + parts[breakPart - 1]!.end
-          lines.push({ start: lineStartOffset, end: breakOffset })
-          lineStartPart = breakPart
-          lineStartOffset = breakOffset
-        } else {
-          lines.push({ start: lineStartOffset, end: partStart })
-          lineStartPart = i
-          lineStartOffset = partStart
-        }
-
-        column = 0
-        breakPart = null
-        i = lineStartPart
-        continue
-      }
-
-      column += part.width
-
-      if (isWhitespace(part.segment)) {
-        breakPart = i + 1
-      }
-
-      i += 1
-
-      if (column >= width && i < parts.length) {
-        const next = parts[i]!
-        const nextStartsWord = !isWhitespace(next.segment)
-
-        if (breakPart !== null && breakPart > lineStartPart && nextStartsWord) {
-          const breakOffset = sourceLineStart + parts[breakPart - 1]!.end
-          lines.push({ start: lineStartOffset, end: breakOffset })
-          lineStartPart = breakPart
-          lineStartOffset = breakOffset
-          column = 0
-          breakPart = null
-          i = lineStartPart
-        }
-      }
+    for (const piece of wrapAnsi(sourceLine, width, { trim: false, hard: true }).split('\n')) {
+      lines.push({ start: offset, end: offset + piece.length })
+      offset += piece.length
     }
 
-    lines.push({ start: lineStartOffset, end: sourceLineStart + sourceLine.length })
     sourceLineStart += sourceLine.length + 1
   }
 
